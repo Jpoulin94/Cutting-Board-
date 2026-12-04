@@ -83,6 +83,19 @@
       design: { pattern: 'checker', strips: strips(repeat('M1.5 W.75 C.75', 4)), rows: 11, rowDepth: 1.5 * IN, thickness: 1.5 * IN },
     },
     {
+      name: 'Maple and mini-check checkerboard',
+      blurb: '1-1/2" maple squares alternating with squares of four 3/4" walnut and cherry checks.',
+      design: {
+        pattern: 'plaid',
+        panels: [
+          { id: 'pA', name: 'A', thickness: 0.75 * IN, strips: strips(repeat('M1.5 W.75 C.75', 4)) },
+          { id: 'pB', name: 'B', thickness: 0.75 * IN, strips: strips(repeat('M1.5 C.75 W.75', 4)) },
+        ],
+        rowPlan: Array.from({ length: 22 }, (_, i) => ({ panel: i % 4 === 0 || i % 4 === 3 ? 'pA' : 'pB', flip: i % 4 >= 2 })),
+        thickness: 1.5 * IN,
+      },
+    },
+    {
       name: 'Classic checkerboard',
       blurb: 'Walnut and maple, 1-1/2" squares.',
       design: { pattern: 'checker', strips: strips(repeat('M1.5 W1.5', 4)), rows: 10, rowDepth: 1.5 * IN, thickness: 1.5 * IN },
