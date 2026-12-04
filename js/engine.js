@@ -114,6 +114,9 @@
       const out = { width: pos(s && s.width, IN), species: String((s && s.species) || 'sp_maple') };
       if (rot % 360) out.rot = ((rot % 360) + 360) % 360;
       if (s && s.flip) out.flip = true; // flipped end for end: its end face is mirrored
+      // A four-square stick: four quarter sticks glued 2 x 2, this strip's
+      // wood in two opposite corners and `check` in the other two.
+      if (s && typeof s.check === 'string' && s.check) out.check = s.check;
       return out;
     });
   }
@@ -238,7 +241,7 @@
           thickness: d.rowDepth,
           strips: strips.map((s, i) => {
             const from = i === 0 ? Math.min(1, strips.length - 1) : i - 1;
-            return { width: s.width, species: strips[from].species, rot: strips[from].rot, flip: strips[from].flip, ref: { strip: from } };
+            return { width: s.width, species: strips[from].species, rot: strips[from].rot, flip: strips[from].flip, check: strips[from].check, ref: { strip: from } };
           }),
         };
         panels = [A, B];
@@ -327,6 +330,17 @@
       else t1 = Math.min(t1, t);
     }
     return Math.max(0, t1 - t0);
+  }
+
+  // The two quarters of a four-square stick (w x d end) in its second wood:
+  // top right and bottom left, in the stick's own coordinates.
+  function checkQuarters(w, d) {
+    const u = w / 2;
+    const v = d / 2;
+    return [
+      [[u, 0], [w, 0], [w, v], [u, v]],
+      [[0, v], [u, v], [u, d], [0, d]],
+    ];
   }
 
   // Turns a stick's cross-section about its centre (clockwise, in degrees).
@@ -476,6 +490,17 @@
             mirror: !!s.flip,
             flip: !!r.flip,
           };
+          if (s.check) {
+            const place = (poly) => {
+              if (s.flip) poly = poly.map(([u, v]) => [s.width - u, v]);
+              if (s.rot) poly = turn(poly, s.width, p.thickness, s.rot);
+              if (r.flip) poly = poly.map(([u, v]) => [s.width - u, p.thickness - v]);
+              poly = poly.map(([u, v]) => [x + u - start, y + v]);
+              poly = clip(poly, 1, 0, x1 - start);
+              return clip(poly, -1, 0, -(x0 - start));
+            };
+            b.checks = checkQuarters(s.width, p.thickness).map(place).filter((q) => q.length >= 3).map((poly) => ({ species: s.check, poly }));
+          }
           if (s.accent) {
             // A flipped slice is turned end for end in place, so its
             // cross-section is rotated half a turn.
@@ -589,6 +614,18 @@
     const spMap = {};
     for (const p of panels) {
       for (const s of p.strips) {
+        if (s.check) {
+          // Two quarter sticks of each wood, ripped from stock half the
+          // panel's thickness. The edge trim goes on the outside quarters.
+          for (const sp of [s.species, s.check]) {
+            const e = (spMap[sp] = spMap[sp] || { species: sp, rips: [], pieces: [] });
+            const key = `${p.id}|check|${s.rip.toFixed(3)}`;
+            let rip = e.rips.find((x) => x.key === key);
+            if (!rip) e.rips.push((rip = { key, panel: `${p.name} four-square`, check: true, width: s.rip / 2 + S.panelPlane / 2, length: p.length, thickness: p.milled / 2 + S.panelPlane / 2, count: 0 }));
+            rip.count += 2;
+          }
+          continue;
+        }
         const e = (spMap[s.species] = spMap[s.species] || { species: s.species, rips: [], pieces: [] });
         const key = `${p.id}|${s.rip.toFixed(3)}`;
         let rip = e.rips.find((x) => x.key === key);
@@ -667,6 +704,7 @@
     total.ripKerf += total.angleRips * S.kerfRip;
     if (stack) total.crossKerf = total.cuts * S.kerfCross;
 
+    const fourSquare = panels.reduce((n, p) => n + p.strips.filter((st) => st.check).length, 0);
     const skew = g.panels.some((p) => p.strips.some((st) => (st.rot === 90 || st.rot === 270) && Math.abs(st.width - p.thickness) > 0.5));
     if (skew) warnings.push('A stick turned 90\u00b0 or 270\u00b0 swaps its width and depth. Make the strip width match the row depth so the squares stay square.');
     if (boardWidth <= 0) warnings.push('The rows don’t overlap, so there’s no board left after trimming.');
@@ -675,7 +713,7 @@
       pattern: d.pattern,
       grain: d.grain || 'matched',
       details: d.details || { ...DEFAULT_DETAILS },
-      method: (total.angleRips ? 'Before glue-up 1, rip each accented stick at the angle, glue in its accent strip and glue it back together. ' : '') + g.method,
+      method: (total.angleRips ? 'Before glue-up 1, rip each accented stick at the angle, glue in its accent strip and glue it back together. ' : '') + (fourSquare ? `Before glue-up 1, glue the quarter sticks two by two into ${fourSquare} four-square sticks, same woods on the diagonals, and plane them square. ` : '') + g.method,
       accent: total.angleRips ? A : null,
       rows: g.rows.map((r) => ({ ...r, name: panelById[r.panel].name, thickness: panelById[r.panel].thickness })),
       shift: d.pattern === 'brick' ? g.rows[1] && g.rows[1].offset : 0,
@@ -1030,5 +1068,5 @@
     return out;
   }
 
-  CB.engine = { paintOf, turn, accentLine, isTile, DEFAULT_TILE, clip, IN, PATTERNS, DEFAULT_SETTINGS, DEFAULT_ACCENT, DEFAULT_DETAILS, fitOptions, accentBand, chord, newDesign, normalizeDesign, generate, compute, roughFor, uid, alternate };
+  CB.engine = { checkQuarters, paintOf, turn, accentLine, isTile, DEFAULT_TILE, clip, IN, PATTERNS, DEFAULT_SETTINGS, DEFAULT_ACCENT, DEFAULT_DETAILS, fitOptions, accentBand, chord, newDesign, normalizeDesign, generate, compute, roughFor, uid, alternate };
 })(typeof window !== 'undefined' ? window : globalThis);

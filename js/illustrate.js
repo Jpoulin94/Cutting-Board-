@@ -350,6 +350,13 @@
     const gapOf = (v) => Math.max(IN * 0.4, v * 0.06);
     // The accent line inside a lying strip, h thick, as seen on its end.
     const xdec = (st, p, h) => {
+      if (st.check) {
+        const k = st.rip / st.width;
+        let qs = CB.engine.checkQuarters(st.width, p.thickness);
+        if (st.flip) qs = qs.map((q) => q.map(([u, v]) => [st.width - u, v]));
+        if (st.rot) qs = qs.map((q) => CB.engine.turn(q, st.width, p.thickness, st.rot));
+        return qs.map((q) => ({ poly: q.map(([u, v]) => [u * k, h - (v * h) / p.thickness]), species: st.check }));
+      }
       if (!st.accent || !r.accent) return null;
       let poly = CB.engine.accentBand(st.width, p.thickness, r.accent, st.accent.mirrored);
       if (st.flip) poly = poly.map(([u, v]) => [st.width - u, v]);
@@ -480,7 +487,7 @@
           species: b.species,
           grain: 'z',
           seed: b.stick ? b.stick.length * 97 + b.stick.charCodeAt(b.stick.length - 1) * 31 + (r.grain === 'matched' ? 0 : b.row * 7) : 1,
-          decor: b.accent ? [{ poly: b.accent.poly.map(([x, y]) => [x, y + dy]), species: b.accent.species }] : null,
+          decor: b.accent || b.checks ? [...(b.checks || []), ...(b.accent ? [b.accent] : [])].map((dc) => ({ poly: dc.poly.map(([x, y]) => [x, y + dy]), species: dc.species })) : null,
         };
       });
     out.layout = { boxes: boardBoxes(gapOf(r.board.length) * 0.5), labels: r.rows.map((row, i) => ({ x: -IN * 0.6, y: r.blocks.find((b) => b.row === i).y + i * gapOf(r.board.length) * 0.5 + row.thickness / 2, z: r.board.thickness, text: `${i + 1}${row.flip ? '⇄' : ''}` })) };

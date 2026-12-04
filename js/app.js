@@ -35,9 +35,10 @@
   // on that design the first time, then keeps your board like any other.
   function startDesign() {
     const name = window.CB_START;
-    const preset = name && prefs.started !== name && CB.presets.PRESETS.find((p) => p.name === name);
+    const mark = `${name}#${window.CB_START_REV || 1}`; // a new revision opens fresh again
+    const preset = name && prefs.started !== mark && CB.presets.PRESETS.find((p) => p.name === name);
     if (!preset) return null;
-    prefs.started = name;
+    prefs.started = mark;
     storage.savePrefs(prefs);
     return CB.presets.make(preset, { ...engine.DEFAULT_SETTINGS, ...(prefs.defaults || {}) });
   }

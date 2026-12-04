@@ -409,3 +409,17 @@ test('panels wider than the planer are glued in sections', () => {
   assert.ok(r.lumber.some((l) => l.pieces.some((p) => p.boards > 1)));
   assert.ok(r.warnings.some((w) => /planer/.test(w)));
 });
+
+test('four-square sticks: quarters in a second wood, cut from half-thickness stock', () => {
+  const d = engine.normalizeDesign({ ...engine.newDesign('q'), pattern: 'checker', strips: [{ width: 1.5 * IN, species: 'sp_maple' }, { width: 1.5 * IN, species: 'sp_walnut', check: 'sp_cherry' }], rows: 2, rowDepth: 1.5 * IN });
+  assert.equal(d.strips[1].check, 'sp_cherry');
+  const r = engine.compute(d, sp);
+  const q = r.blocks.filter((b) => b.checks);
+  assert.equal(q.length, 2);
+  q.forEach((b) => assert.equal(b.checks.length, 2));
+  const cherry = r.lumber.find((l) => l.species === 'sp_cherry');
+  assert.equal(cherry.rips.reduce((n, x) => n + x.count, 0), 2);
+  assert.ok(cherry.rips[0].thickness < r.panels[0].milled);
+  assert.ok(!r.lumber.find((l) => l.species === 'sp_walnut').rips.some((x) => x.width > 1.4 * IN));
+  assert.match(r.method, /four-square/);
+});

@@ -45,7 +45,8 @@
         const shape = b.poly
           ? `<polygon points="${b.poly.map(([x, y]) => `${(x * s).toFixed(2)},${(y * s).toFixed(2)}`).join(' ')}" fill="${sp.color}" stroke="rgba(0,0,0,.25)" stroke-width="0.4"/>`
           : `<rect x="${b.x * s}" y="${b.y * s}" width="${b.w * s}" height="${b.d * s}" fill="${sp.color}" stroke="rgba(0,0,0,.25)" stroke-width="0.4"/>`;
-        return `${shape}${acc}${b.accent || r.tiles ? '' : label}`;
+        const checks = (b.checks || []).map((ch) => `<polygon points="${ch.poly.map(([x, y]) => `${(x * s).toFixed(2)},${(y * s).toFixed(2)}`).join(' ')}" fill="${CB.species.byId(speciesList, ch.species).color}" stroke="rgba(0,0,0,.25)" stroke-width="0.4"/>`).join('');
+        return `${shape}${checks}${acc}${b.accent || b.checks || r.tiles ? '' : label}`;
       })
       .join('');
     return `<svg class="diagram" viewBox="-1 -1 ${W * s + 2} ${L * s + 2}" width="${W * s + 2}" height="${L * s + 2}" font-size="10" text-anchor="middle">${blocks}<rect x="0" y="0" width="${W * s}" height="${L * s}" fill="none" stroke="#000" stroke-width="1"/></svg>`;
@@ -60,8 +61,10 @@
       .map((st, i) => {
         const sp = CB.species.byId(speciesList, st.species);
         const w = st.rip * s;
+        const ck = st.check ? CB.species.byId(speciesList, st.check).color : null;
         const out = `<rect x="${x}" y="0" width="${w}" height="${h}" fill="${sp.color}" stroke="#000" stroke-width="0.8"/>
-          ${w > 12 ? `<text x="${x + w / 2}" y="${h / 2 + 4}" fill="${textOn(sp.color)}">${esc(code[st.species] || '')}</text>` : ''}
+          ${ck ? `<rect x="${x + w / 2}" y="0" width="${w / 2}" height="${h / 2}" fill="${ck}"/><rect x="${x}" y="${h / 2}" width="${w / 2}" height="${h / 2}" fill="${ck}"/><rect x="${x}" y="0" width="${w}" height="${h}" fill="none" stroke="#000" stroke-width="0.8"/>` : ''}
+          ${w > 12 && !ck ? `<text x="${x + w / 2}" y="${h / 2 + 4}" fill="${textOn(sp.color)}">${esc(code[st.species] || '')}</text>` : ''}
           <text x="${x + w / 2}" y="${h + 13}" class="num">${i + 1}${st.rot ? ` \u21bb${st.rot}\u00b0` : ''}${st.flip ? ' \u21c4' : ''}</text>`;
         x += w;
         return out;

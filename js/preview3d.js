@@ -320,6 +320,17 @@
           else if (!this.fast) this.longGrain(ctx, pts, c0, b);
           // The accent runs the full length of the stick, so it shows on
           // the board's sides too.
+          for (const ch of b.checks || []) {
+            const axis = side.n[1] !== 0 ? 1 : 0;
+            const at = axis === 1 ? (side.n[1] > 0 ? L : 0) : side.n[0] > 0 ? W : 0;
+            const sp = edgeSpan({ poly: ch.poly }, axis, at);
+            if (sp) {
+              const q = axis === 1 ? [[sp[0], at], [sp[1], at]] : [[at, sp[0]], [at, sp[1]]];
+              poly(ctx, [proj(q[0][0], q[0][1], 0), proj(q[1][0], q[1][1], 0), proj(q[1][0], q[1][1], Tz), proj(q[0][0], q[0][1], Tz)]);
+              ctx.fillStyle = rgb(col(ch.species), k);
+              ctx.fill();
+            }
+          }
           if (b.accent) {
             const axis = side.n[1] !== 0 ? 1 : 0;
             const at = axis === 1 ? (side.n[1] > 0 ? L : 0) : side.n[0] > 0 ? W : 0;
@@ -398,6 +409,17 @@
         ctx.fill();
         if (this.streaks[b.species]) this.endStreaks(ctx, affine, b, hexRgb(this.streaks[b.species]), rnd);
         else if (!this.fast) this.endGrain(ctx, affine, b, c0, rnd);
+        for (const ch of b.checks || []) {
+          ctx.fillStyle = rgb(col(ch.species), 0.97 + rnd() * 0.07);
+          const cp = ch.poly.map(([x, y]) => proj(x, y, T));
+          poly(ctx, cp);
+          ctx.fill();
+          if (this.streaks[ch.species]) this.endStreaks(ctx, affine, { ...b, poly: ch.poly }, hexRgb(this.streaks[ch.species]), rnd);
+          else if (!this.fast) this.endGrain(ctx, affine, { ...b, poly: ch.poly }, col(ch.species), rnd);
+          ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
         if (b.accent) {
           const ac = col(b.accent.species);
           ctx.fillStyle = rgb(ac);
