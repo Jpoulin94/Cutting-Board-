@@ -78,6 +78,11 @@
       design: { pattern: 'honeycomb', thickness: 1.5 * IN, tile: { ...tile('W M C', 1.5), arrange: 'single' } },
     },
     {
+      name: 'Maple and walnut-cherry checkerboard',
+      blurb: '1-1/2" squares: solid maple alternating with squares split half walnut, half cherry.',
+      design: { pattern: 'checker', strips: strips(repeat('M1.5 W.75 C.75', 4)), rows: 11, rowDepth: 1.5 * IN, thickness: 1.5 * IN },
+    },
+    {
       name: 'Classic checkerboard',
       blurb: 'Walnut and maple, 1-1/2" squares.',
       design: { pattern: 'checker', strips: strips(repeat('M1.5 W1.5', 4)), rows: 10, rowDepth: 1.5 * IN, thickness: 1.5 * IN },

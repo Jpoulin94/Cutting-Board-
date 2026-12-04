@@ -31,7 +31,17 @@
     prefs.speciesVersion = 3;
     storage.savePrefs(prefs);
   }
-  let design = storage.loadCurrent() || freshDesign('My first board');
+  // A page built to show one stock design (window.CB_START names it) opens
+  // on that design the first time, then keeps your board like any other.
+  function startDesign() {
+    const name = window.CB_START;
+    const preset = name && prefs.started !== name && CB.presets.PRESETS.find((p) => p.name === name);
+    if (!preset) return null;
+    prefs.started = name;
+    storage.savePrefs(prefs);
+    return CB.presets.make(preset, { ...engine.DEFAULT_SETTINGS, ...(prefs.defaults || {}) });
+  }
+  let design = startDesign() || storage.loadCurrent() || freshDesign('My first board');
   let result = null;
   let selected = null;
   let undo = [];
