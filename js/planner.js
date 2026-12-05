@@ -139,7 +139,7 @@
       .flatMap((l) =>
         l.pieces.map(
           (p) => `<tr><td>${sw(l.species)}${esc(l.name)}</td><td>${fmt(p.thickness)}</td><td>${fmt(p.width)}</td><td>${fmt(p.length)}</td>
-          <td class="muted">${p.rough.laminate ? `${p.rough.layers} × 8/4 glued up` : `${p.rough.quarters}/4`}${/accent/.test(p.panel) ? ', for accents' : ''}</td></tr>`
+          <td class="muted">${p.rough.laminate ? `${p.rough.layers} × 8/4 glued up` : `${p.rough.quarters}/4`}${/accent/.test(p.panel) ? ', for accents' : ''}</td>${many ? `<td>${esc(p.panel)}</td>` : ''}</tr>`
         )
       )
       .join('');
@@ -147,7 +147,8 @@
       'mill',
       'Mill your lumber',
       'Flatten, joint and plane each board to these sizes.',
-      `<table class="t"><thead><tr><th>Wood</th><th>Thickness</th><th>Width</th><th>Length</th><th>Rough stock</th></tr></thead><tbody>${millRows}</tbody></table>
+      `<table class="t"><thead><tr><th>Wood</th><th>Thickness</th><th>Width</th><th>Length</th><th>Rough stock</th>${many ? '<th>For</th>' : ''}</tr></thead><tbody>${millRows}</tbody></table>
+      <p class="note">Each row is one board, and lengths are in ${prefs && prefs.units === 'mm' ? 'millimetres' : 'inches'}. ${many ? 'There is one row per strip panel, so the same wood can be listed more than once.' : ''}</p>
       ${(() => {
         const wide = r.lumber.flatMap((l) => l.pieces.filter((p) => p.boards > 1).map((p) => `${esc(l.name)} ${fmt(p.width)} → ${p.boards} boards about ${fmt(p.width / p.boards)} wide`));
         return wide.length ? `<p class="note"><b>Wider than your ${fmt(S.jointerWidth)} jointer:</b> ${wide.join('; ')}. Use narrower boards, or rip a wide one before jointing. The total width is what matters.</p>` : '';
