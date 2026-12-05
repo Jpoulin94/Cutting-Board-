@@ -24,6 +24,12 @@
   const repeat = (text, n) => Array.from({ length: n }, () => text).join(' ');
   // "M W C" -> honeycomb or cube woods; size in inches.
   const tile = (text, size) => ({ width: 12 * IN, length: 16 * IN, size: size * IN, woods: text.split(' ').map((c) => ({ species: SP[c] })), arrange: 'three', boards: 1 });
+  // Every other piece turned, offset each row like a checkerboard.
+  const weave = (cols, rows, deg) => {
+    const turns = {};
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if ((r + c) % 2) turns[`${r}:${c}`] = { rot: deg, flip: false };
+    return { cells: {}, accents: {}, turns };
+  };
   const plan = (text, ids) => [...text].map((ch) => ({ panel: ids[ch], flip: false }));
 
   const PRESETS = [
@@ -36,6 +42,20 @@
       name: 'Walnut with centred accents',
       blurb: 'Purpleheart lines through the centre of each walnut square, so each square is symmetrical.',
       design: { pattern: 'stripes', strips: strips(repeat('W1.5', 8)), rows: 10, rowDepth: 1.5 * IN, thickness: 1.5 * IN, accent: accent(SP.P, false, 0) },
+    },
+    {
+      name: 'Maple weave with purpleheart',
+      blurb: '3/4" maple squares with centred purpleheart lines, every other square turned 90\u00b0 so it reads like a weave.',
+      design: {
+        pattern: 'stripes',
+        strips: strips(repeat('M.75', 16)),
+        rows: 20,
+        rowDepth: 0.75 * IN,
+        thickness: 1.5 * IN,
+        accent: accent(SP.P, false, 0),
+        paint: weave(16, 20, 90),
+        goal: { width: 12 * IN, length: 15 * IN, stockT: 0.75 * IN, stockW: 0.75 * IN, pick: 'asis' },
+      },
     },
     {
       name: 'Turned accents',
