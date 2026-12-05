@@ -453,7 +453,7 @@ test('shop sheet leads with stick lengths', () => {
   const r = engine.compute(checker(), species.defaults());
   const html = sheet.html(checker(), r, species.defaults(), { units: 'in' });
   assert.match(html, /Start here: the pieces you need/);
-  assert.match(html, /8 pieces, each 1-9\/16&quot; × 1-3\/4&quot; \/ 1-1\/2&quot; × 19-3\/4&quot;/);
+  assert.match(html, /8 pieces, each 1-9\/16&quot; × 1-1\/2&quot; \/ 1-3\/4&quot; × 19-3\/4&quot;/);
 });
 
 test('board from stock: 8 sticks 1-1/2 x 1-1/2 x 21-5/8 for 12 x 16', () => {
@@ -465,4 +465,20 @@ test('board from stock: 8 sticks 1-1/2 x 1-1/2 x 21-5/8 for 12 x 16', () => {
   near(r.panels[0].length, 21.625 * IN, 'stick length');
   near(r.board.width, 12 * IN, 'width');
   near(r.board.length, 16.5 * IN, 'length');
+});
+
+test('panels that only differ by turned pieces share the same sticks', () => {
+  const d = engine.normalizeDesign({ ...engine.newDesign('t'), pattern: 'stripes', accent: { ...engine.DEFAULT_ACCENT, enabled: true, species: 'sp_purpleheart' } });
+  const r0 = engine.compute(d, sp);
+  const turns = {};
+  r0.blocks.filter((b) => b.row % 2).forEach((b) => (turns[b.paintKey] = { rot: 90, flip: false }));
+  const r = engine.compute(engine.normalizeDesign({ ...d, paint: { turns } }), sp);
+  assert.equal(r.panels.length, 2);
+  const CB = require('./load');
+  const need = CB.sheet.needList(r);
+  assert.equal(need.length, 1);
+  assert.equal(need[0].count, 8);
+  near(need[0].length, (2 * 10.375 + 0.125) * IN, 'one stick for both panels');
+  assert.deepEqual(need[0].parts.map((q) => q.panel), ['A', 'A2']);
+  for (const l of r.lumber) assert.equal(l.pieces.length, 1);
 });

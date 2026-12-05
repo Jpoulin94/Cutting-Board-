@@ -627,6 +627,23 @@
       warnings.push(`Panel ${p.name} is wider than your planer, so the build steps glue it in ${sections.length} sections, plane each, then join them.`);
       if (sections.some((x) => x.width > S.planerWidth)) warnings.push(`A strip in panel ${p.name} is wider than your planer.`);
     }
+    // Panels that use the same sticks (say A and A2, where A2 only has some
+    // pieces turned) can start as one long stick per position, cut apart
+    // before glue-up 1. Merge those so the lists show each stick once.
+    for (const e of Object.values(spMap)) {
+      const out = [];
+      for (const r of e.rips) {
+        const m = out.find((x) => !!x.accent === !!r.accent && x.count === r.count && Math.abs(x.width - r.width) < 1e-6 && Math.abs(x.thickness - r.thickness) < 1e-6);
+        if (!m) {
+          out.push({ ...r, parts: [{ panel: r.panel, length: r.length }] });
+          continue;
+        }
+        m.parts.push({ panel: r.panel, length: r.length });
+        m.length += S.kerfCross + r.length;
+        m.panel = m.parts.map((x) => x.panel.replace(/ accent$/, '')).join(' + ') + (m.accent ? ' accent' : '');
+      }
+      e.rips = out;
+    }
     const lumber = [];
     for (const e of Object.values(spMap)) {
       const sp = CB.species ? CB.species.byId(speciesList || [], e.species) : { name: e.species, price: null };

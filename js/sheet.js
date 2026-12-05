@@ -309,6 +309,26 @@
     </article>`;
   }
 
+  // The sticks to start with, before glue-up 1: grouped by size, with how
+  // many of each wood, and where each one is cut apart for its panels.
+  function needList(r) {
+    const groups = [];
+    for (const l of r.lumber) {
+      for (const x of l.rips) {
+        if (x.accent) continue;
+        const parts = x.parts || [{ panel: x.panel, length: x.length }];
+        const key = `${x.thickness.toFixed(2)}|${x.length.toFixed(2)}|${parts.map((q) => q.panel).join()}`;
+        let g = groups.find((y) => y.key === key);
+        if (!g) groups.push((g = { key, thickness: x.thickness, length: x.length, parts, count: 0, widths: [], species: {} }));
+        g.count += x.count;
+        if (!g.widths.some((w) => Math.abs(w - x.width) < 1e-6)) g.widths.push(x.width);
+        g.species[l.name] = (g.species[l.name] || 0) + x.count;
+      }
+    }
+    groups.forEach((g) => g.widths.sort((a, b) => a - b));
+    return groups;
+  }
+
   // How long each strip panel's sticks start, drawn as one stick with its
   // end trim, every slice and every kerf, so the length is plain to see.
   function lengthSvg(p, S, fmt, maxW = 640) {
@@ -333,24 +353,23 @@
   function lengthsSection(design, r, speciesList, fmt) {
     const S = r.settings;
     const g = design.goal;
+    const need = needList(r)
+      .map((n) => `<p class="big">You need <b>${n.count} pieces, each ${esc(fmt(n.thickness))} × ${n.widths.map((w) => esc(fmt(w))).join(' / ')} × ${esc(fmt(n.length))}</b></p>
+          <p>${Object.entries(n.species).map(([k, c]) => `${c} ${esc(k)}`).join(', ')}${n.widths.length > 1 ? ' · the outside pieces are wider for the edge trim' : ''}${S.panelPlane > 0 ? ' · plane the glued panel flat' : ''}</p>
+          ${n.parts.length > 1 ? `<p><b>Cut each piece into ${n.parts.map((q) => `${esc(fmt(q.length))} for panel ${esc(q.panel)}`).join(' and ')}.</b> Same sticks; the panels only differ in which pieces are turned or painted.</p>` : ''}`)
+      .join('');
     const blocks = r.panels
-      .map((p) => {
-        const per = {};
-        for (const st of p.strips) per[st.species] = (per[st.species] || 0) + 1;
-        const list = Object.entries(per).map(([sp, n]) => `${n} ${esc(CB.species.byId(speciesList, sp).name)}`).join(', ');
-        const widths = [...new Set(p.strips.map((st) => fmt(st.rip)))];
-        return `<div class="keep start-panel">
-          <p class="big">${r.panels.length > 1 ? `Panel ${esc(p.name)}: ` : ''}You need <b>${p.strips.length} pieces, each ${esc(fmt(p.milled))} × ${esc(widths.join(' / '))} × ${esc(fmt(p.length))}</b></p>
-          <p>${list}${widths.length > 1 ? ' · the outside pieces are wider for the edge trim' : ''}${S.panelPlane > 0 ? ` · plane the glued panel to ${esc(fmt(p.thickness))}` : ''}</p>
+      .map((p) => `<div class="keep start-panel">
+          ${r.panels.length > 1 ? `<p><b>Panel ${esc(p.name)}</b>: ${p.slices} slices</p>` : ''}
           <div class="diagram-wrap">${lengthSvg(p, S, fmt)}</div>
           <p class="muted">${esc(fmt(S.endTrim))} to square the end + ${p.slices} slices × (${esc(fmt(p.sliceLength))} slice + ${esc(fmt(S.kerfCross))} kerf) = <b>${esc(fmt(p.length))}</b></p>
-        </div>`;
-      })
+        </div>`)
       .join('');
     const stock = g ? `<p>Starting from <b>${esc(fmt(g.stockT))} × ${esc(fmt(g.stockW))}</b> stock, aiming for ${esc(fmt(g.width))} × ${esc(fmt(g.length))}.</p>` : '';
     return `<section class="start">
         <h2>Start here: the pieces you need</h2>
         ${stock}
+        ${need}
         ${blocks}
         <p class="muted">Each slice is the board thickness ${esc(fmt(design.thickness))} plus ${esc(fmt(S.flatten))} for flattening. Slices become the rows of the board, so the finished length is set by how many there are, not by the stick length.</p>
       </section>`;
@@ -509,5 +528,5 @@
     </article>`;
   }
 
-  CB.sheet = { lengthSvg, rowPanelSvg, stickSvg, turnNote, html, boardSvg, panelSvg, rowsSvg, codes, esc, textOn, money };
+  CB.sheet = { needList, lengthSvg, rowPanelSvg, stickSvg, turnNote, html, boardSvg, panelSvg, rowsSvg, codes, esc, textOn, money };
 })(typeof window !== 'undefined' ? window : globalThis);

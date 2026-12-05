@@ -136,19 +136,17 @@
 
     // Sticks used as they are: just cut them to length.
     if (design.goal && design.goal.pick === 'asis') {
-      const rows = r.panels
-        .flatMap((p) => {
-          const per = {};
-          for (const st of p.strips) per[st.species] = (per[st.species] || 0) + 1;
-          return Object.entries(per).map(([id, n]) => `<tr><td>${sw(id)}${esc(sp(id).name)}</td><td>${n}</td><td>${fmt(p.milled)} × ${fmt(p.strips[0].rip)}</td><td>${fmt(p.length)}</td>${many ? `<td>${esc(p.name)}</td>` : ''}</tr>`);
-        })
+      const need = CB.sheet.needList(r);
+      const rows = need
+        .flatMap((n) => Object.entries(n.species).map(([name, c]) => `<tr><td>${esc(name)}</td><td>${c}</td><td>${fmt(n.thickness)} × ${n.widths.map(fmt).join(' / ')}</td><td>${fmt(n.length)}</td></tr>`))
         .join('');
+      const cutNote = need.filter((n) => n.parts.length > 1).map((n) => `<p class="note"><b>Then cut each piece into ${n.parts.map((q) => `${fmt(q.length)} for panel ${esc(q.panel)}`).join(' and ')}.</b></p>`).join('');
       const total = r.panels.reduce((n, p) => n + p.strips.length, 0);
       add(
         'cut',
         `Cut ${total} pieces to length`,
         `Your sticks are already the size of each square, so there's no milling or ripping. Cut each one to length.`,
-        `<table class="t"><thead><tr><th>Wood</th><th>Pieces</th><th>Size</th><th>Length</th>${many ? '<th>Panel</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
+        `<table class="t"><thead><tr><th>Wood</th><th>Pieces</th><th>Size</th><th>Length</th></tr></thead><tbody>${rows}</tbody></table>${cutNote}
         <p class="note">Each length is ${fmt(S.endTrim)} to square the end, plus one slice and one ${fmt(S.kerfCross)} kerf per row.</p>`
       );
     } else {
@@ -166,7 +164,7 @@
         'Mill your lumber',
         'Flatten, joint and plane each board to these sizes.',
         `<table class="t"><thead><tr><th>Wood</th><th>Thickness</th><th>Width</th><th>Length</th><th>Rough stock</th>${many ? '<th>For</th>' : ''}</tr></thead><tbody>${millRows}</tbody></table>
-        <p class="note">Each row is one board, and lengths are in ${prefs && prefs.units === 'mm' ? 'millimetres' : 'inches'}. ${many ? 'There is one row per strip panel, so the same wood can be listed more than once.' : ''}</p>
+        <p class="note">Each row is one board, and lengths are in ${prefs && prefs.units === 'mm' ? 'millimetres' : 'inches'}.</p>
         ${(() => {
           const wide = r.lumber.flatMap((l) => l.pieces.filter((p) => p.boards > 1).map((p) => `${esc(l.name)} ${fmt(p.width)} → ${p.boards} boards about ${fmt(p.width / p.boards)} wide`));
           return wide.length ? `<p class="note"><b>Wider than your ${fmt(S.jointerWidth)} jointer:</b> ${wide.join('; ')}. Use narrower boards, or rip a wide one before jointing. The total width is what matters.</p>` : '';

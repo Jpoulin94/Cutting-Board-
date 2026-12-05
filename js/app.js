@@ -265,16 +265,15 @@
 
   // The headline: how many sticks, and how big, before the first crosscut.
   function needHtml() {
-    return `<div class="need">${result.panels
-      .map((p) => {
-        const per = {};
-        for (const st of p.strips) per[st.species] = (per[st.species] || 0) + 1;
-        const list = Object.entries(per).map(([sp, n]) => `${n} ${esc(CB.species.byId(speciesList, sp).name)}`).join(', ');
-        const ws = [...new Set(p.strips.map((st) => fmt(st.rip)))];
-        return `<p class="need-head">${result.panels.length > 1 ? `Panel ${esc(p.name)}: ` : ''}You need <b>${p.strips.length} pieces</b>, each</p>
-          <p class="need-size">${fmt(p.milled)} × ${ws.join(' / ')} × ${fmt(p.length)}</p>
-          <small>${list}. ${p.slices} slices of ${fmt(p.sliceLength)}, ${fmt(result.settings.kerfCross)} kerf each, ${fmt(result.settings.endTrim)} to square the end.</small>`;
-      })
+    const S = result.settings;
+    return `<div class="need">${sheet
+      .needList(result)
+      .map(
+        (n) => `<p class="need-head">You need <b>${n.count} pieces</b>, each</p>
+          <p class="need-size">${fmt(n.thickness)} × ${n.widths.map((w) => fmt(w)).join(' / ')} × ${fmt(n.length)}</p>
+          ${n.parts.length > 1 ? `<p class="need-cut">Cut each into ${n.parts.map((q) => `${fmt(q.length)} (panel ${esc(q.panel)})`).join(' + ')}.</p>` : ''}
+          <small>${Object.entries(n.species).map(([k, c]) => `${c} ${esc(k)}`).join(', ')}. ${result.panels.map((p) => `${result.panels.length > 1 ? `Panel ${esc(p.name)}: ` : ''}${p.slices} slices of ${fmt(p.sliceLength)}`).join('; ')}, ${fmt(S.kerfCross)} kerf each, ${fmt(S.endTrim)} to square each end.</small>`
+      )
       .join('')}</div>`;
   }
 
@@ -375,8 +374,8 @@
       const extra = Object.entries(by).filter(([name]) => /\d$/.test(name));
       if (extra.length) {
         html += `<div class="readout note-panels">${extra
-          .map(([name, list]) => `Row${list.length > 1 ? 's' : ''} ${list.join(', ')} ${list.length > 1 ? 'have' : 'has'} painted or turned pieces, so ${list.length > 1 ? 'they are' : 'it is'} cut from a second panel, <b>${esc(name)}</b>.`)
-          .join(' ')} That's why the lists show ${result.panels.length} panels.
+          .map(([name, list]) => `Row${list.length > 1 ? 's' : ''} ${list.join(', ')} ${list.length > 1 ? 'have' : 'has'} painted or turned pieces, so ${list.length > 1 ? 'they are' : 'it is'} glued up as a second panel, <b>${esc(name)}</b>.`)
+          .join(' ')} It uses the same sticks: cut each one in two before glue-up 1.
           <button class="small" data-act="clearPaint">Undo painting and turns</button></div>`;
       }
     }
