@@ -230,6 +230,78 @@
     return `<svg viewBox="0 0 42 28" aria-hidden="true"><clipPath id="c${p}"><rect width="42" height="${p === 'plaid' ? 25 : 28}"/></clipPath><g clip-path="url(#c${p})">${cells}</g></svg>`;
   }
 
+  // ---------- board from a size and your stock ----------
+  let fineOpen = false;
+  const goalStep = () => (prefs.units === 'mm' ? 1 : IN / 16);
+  // The size you're after and the wood you have. Before you set one, it's
+  // read off the current board.
+  function goalOf(d) {
+    if (d.goal) return d.goal;
+    const r = d === design ? result : engine.compute(d, speciesList);
+    const st = Math.round(goalStep() * 1e6) / 1e6;
+    const round = (v) => Math.round(v / st) * st;
+    return {
+      width: round(r.board.width),
+      length: round(r.board.length),
+      stockT: d.rowDepth + d.settings.panelPlane,
+      stockW: Math.max(...d.strips.map((x) => x.width)),
+      pick: 'asis',
+    };
+  }
+  function goalOptions(d) {
+    return engine.stockOptions(d, speciesList, { ...goalOf(d), step: goalStep() });
+  }
+  function applyGoal(d, kind) {
+    const opts = goalOptions(d);
+    const o = opts.find((x) => x.kind === kind) || opts.find((x) => x.kind === (d.goal || {}).pick) || opts[0];
+    if (!o) return;
+    d.strips = o.design.strips;
+    d.rows = o.design.rows;
+    d.rowDepth = o.design.rowDepth;
+    d.goal = o.design.goal;
+  }
+  const sameLayout = (a, b) =>
+    a.rows === b.rows && Math.abs(a.rowDepth - b.rowDepth) < 1e-6 && a.strips.length === b.strips.length && a.strips.every((s, i) => Math.abs(s.width - b.strips[i].width) < 1e-6);
+
+  function goalHtml(d, uniform, widths) {
+    const g = goalOf(d);
+    const opts = goalOptions(d);
+    const titles = { asis: 'Use your sticks as they are', square: 'Square pieces', exact: 'Closest to your size' };
+    const cards = opts
+      .map((o) => {
+        const r = engine.compute(engine.normalizeDesign(o.design), speciesList);
+        const using = sameLayout(d, o.design);
+        const how =
+          o.kind === 'asis'
+            ? `No ripping. ${o.n} strips × ${o.rows} rows. Outside strips lose ${fmt(d.settings.edgeTrim)} to edge trim.`
+            : o.kind === 'square'
+            ? `Rip to ${fmt(o.stripWidth)}. ${o.n} × ${o.rows} squares.`
+            : `Rip to ${fmt(o.stripWidth)}, plane to ${fmt(o.rowDepth)}. ${o.n} strips × ${o.rows} rows.`;
+        const stick = r.panels.map((p) => `${p.strips.length} sticks × ${fmt(p.length)}`).join(' + ');
+        return `<button type="button" class="goal-card${using ? ' on' : ''}" data-goal-pick="${o.kind}" aria-pressed="${using}">
+          <span class="goal-top"><b>${titles[o.kind]}</b>${using ? '<em>using</em>' : ''}</span>
+          <span class="goal-size">${fmt(o.board.width)} × ${fmt(o.board.length)}</span>
+          <small>${how}<br>Start with ${stick}</small>
+        </button>`;
+      })
+      .join('');
+    return `<h3 class="sub">The board you want</h3>
+      ${field('Width', lenInput('goal:width', g.width), 'Across the strips')}
+      ${field('Length', lenInput('goal:length', g.length), 'Along the board')}
+      ${field('Thickness', lenInput('thickness', d.thickness), 'Finished, after flattening')}
+      <h3 class="sub">The wood you have</h3>
+      ${field('Stock thickness', lenInput('goal:stockT', g.stockT), 'As it is now')}
+      ${field('Stock width', lenInput('goal:stockW', g.stockW), 'Same as thickness for square sticks')}
+      <h3 class="sub">Ways to make it <span class="muted">${fmt(d.settings.kerfCross)} kerf included</span></h3>
+      <div class="goal-list">${cards || '<p class="warn">Enter a size and your stock.</p>'}</div>
+      <details class="fine" data-fine${fineOpen ? ' open' : ''}><summary>Fine-tune strips and rows</summary>
+        ${field('Strips', numInput('stripCount', d.strips.length, { max: 60 }), 'Columns across the width')}
+        ${field('Strip width', lenInput('stripWidthAll', uniform ? widths[0] : NaN, { placeholder: 'mixed' }), 'Sets every strip')}
+        ${field('Rows', numInput('rows', d.rows, { max: 80 }), 'Slices along the length')}
+        ${field('Row depth', lenInput('rowDepth', d.rowDepth), 'The strip panel’s thickness')}
+      </details>`;
+  }
+
   function renderLeft() {
     const el = $('#leftPanel');
     const focus = document.activeElement && el.contains(document.activeElement) ? focusKey(document.activeElement) : null;
@@ -246,8 +318,8 @@
       <p class="blurb">${esc(engine.PATTERNS[d.pattern].blurb)}</p></section>`;
 
     const tile = engine.isTile(d.pattern);
-    html += `<section class="section"><h2>Board ${tile ? '' : '<button class="small" data-act="fit">Fit to a size</button>'}</h2>
-      ${field('Thickness', lenInput('thickness', d.thickness), 'Finished, after flattening')}`;
+    html += `<section class="section"><h2>Board ${plaid ? '<button class="small" data-act="fit">Fit to a size</button>' : ''}</h2>
+      ${tile || plaid ? field('Thickness', lenInput('thickness', d.thickness), 'Finished, after flattening') : ''}`;
     if (tile) {
       const T = d.tile;
       const cubes = d.pattern === 'cubes';
@@ -256,10 +328,7 @@
         ${field(cubes ? 'Diamond side' : 'Hexagon side', lenInput('tile:size', T.size), cubes ? 'Also the size of each cube' : `Across the flats: ${fmt(T.size * Math.sqrt(3))}`)}
         ${field('Boards from one log', numInput('tile:boards', T.boards, { max: 20 }), 'Slices cut from the glued log')}`;
     } else if (!plaid) {
-      html += `${field('Strips', numInput('stripCount', d.strips.length, { max: 60 }), 'Columns across the width')}
-        ${field('Strip width', lenInput('stripWidthAll', uniform ? widths[0] : NaN, { placeholder: 'mixed' }), 'Sets every strip')}
-        ${field('Rows', numInput('rows', d.rows, { max: 80 }), 'Slices along the length')}
-        ${field('Row depth', lenInput('rowDepth', d.rowDepth), 'The strip panel’s thickness')}`;
+      html += goalHtml(d, uniform, widths);
       if (d.pattern === 'stripes') {
         html += `<label class="check"><input type="checkbox" data-row-turn${d.rowTurn ? ' checked' : ''}/> Turn every other row end for end</label>`;
       }
@@ -281,7 +350,8 @@
       `<div class="inp"><select data-grain><option value="matched"${d.grain !== 'random' ? ' selected' : ''}>Matched</option><option value="random"${d.grain === 'random' ? ' selected' : ''}>Random</option></select></div>`,
       'Matched: every stick faces the same way'
     );
-    html += `<div class="readout">Finished board: <b>${fmt(result.board.width)} × ${fmt(result.board.length)} × ${fmt(result.board.thickness)}</b></div></section>`;
+    const sticks = tile ? '' : result.panels.map((p) => `${result.panels.length > 1 ? `${esc(p.name)}: ` : ''}${p.strips.length} sticks × <b>${fmt(p.length)}</b> long`).join('<br>');
+    html += `<div class="readout">Finished board: <b>${fmt(result.board.width)} × ${fmt(result.board.length)} × ${fmt(result.board.thickness)}</b>${sticks ? `<br><span class="muted">Start with</span> ${sticks}` : ''}</div></section>`;
 
     if (tile) {
       const T = d.tile;
@@ -755,7 +825,10 @@
       t.classList.remove('bad');
       commit((d) => {
         if (key === 'thickness') d.thickness = v;
-        else if (key === 'rowDepth') d.rowDepth = v;
+        else if (key.startsWith('goal:')) {
+          d.goal = { ...goalOf(d), [key.slice(5)]: v };
+          applyGoal(d);
+        } else if (key === 'rowDepth') d.rowDepth = v;
         else if (key === 'stripWidthAll') d.strips.forEach((s) => (s.width = v));
         else if (key.startsWith('set:')) d.settings[key.slice(4)] = v;
         else if (key.startsWith('panelT:')) d.panels.find((p) => p.id === key.slice(7)).thickness = v;
@@ -826,6 +899,13 @@
       return commit((d) => (d.pattern = ds.pattern));
     }
     if (ds.pick) return commit(() => (refStrip(selected).species = ds.pick));
+    if (ds.goalPick) {
+      selected = null;
+      return commit((d) => {
+        d.goal = { ...goalOf(d) };
+        applyGoal(d, ds.goalPick);
+      });
+    }
     const act = ds.act;
     if (!act) return;
     const ctx = ds.ctx;
@@ -1434,6 +1514,7 @@
   $('#leftPanel').addEventListener('change', onChange);
   $('#leftPanel').addEventListener('click', onClick);
   $('#leftPanel').addEventListener('toggle', (e) => {
+    if (e.target.matches('[data-fine]')) fineOpen = e.target.open;
     if (e.target.matches('[data-allow]')) {
       prefs.allowOpen = e.target.open;
       storage.savePrefs(prefs);

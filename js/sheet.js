@@ -309,6 +309,53 @@
     </article>`;
   }
 
+  // How long each strip panel's sticks start, drawn as one stick with its
+  // end trim, every slice and every kerf, so the length is plain to see.
+  function lengthSvg(p, S, fmt, maxW = 640) {
+    const k = maxW / p.length;
+    const h = 34;
+    let x = S.endTrim * k;
+    let parts = `<rect x="0" y="0" width="${x}" height="${h}" fill="#ddd" stroke="#000" stroke-width="0.8"/>`;
+    for (let i = 0; i < p.slices; i++) {
+      const w = p.sliceLength * k;
+      parts += `<rect x="${x}" y="0" width="${w}" height="${h}" fill="#f6e7c8" stroke="#000" stroke-width="0.8"/>`;
+      if (w > 14) parts += `<text x="${x + w / 2}" y="${h / 2 + 4}">${i + 1}</text>`;
+      x += w;
+      parts += `<rect x="${x}" y="0" width="${Math.max(1, S.kerfCross * k)}" height="${h}" fill="#b33"/>`;
+      x += S.kerfCross * k;
+    }
+    const W = p.length * k;
+    parts += `<line x1="0" y1="${h + 10}" x2="${W}" y2="${h + 10}" stroke="#000"/><line x1="0" y1="${h + 4}" x2="0" y2="${h + 16}" stroke="#000"/><line x1="${W}" y1="${h + 4}" x2="${W}" y2="${h + 16}" stroke="#000"/>
+      <rect x="${W / 2 - 46}" y="${h + 2}" width="92" height="16" fill="#fff"/><text x="${W / 2}" y="${h + 14}" font-weight="700" font-size="12">${esc(fmt(p.length))}</text>`;
+    return `<svg class="diagram" viewBox="-1 -1 ${W + 2} ${h + 22}" width="${W + 2}" height="${h + 22}" font-size="10" text-anchor="middle">${parts}</svg>`;
+  }
+
+  function lengthsSection(design, r, speciesList, fmt) {
+    const S = r.settings;
+    const g = design.goal;
+    const blocks = r.panels
+      .map((p) => {
+        const per = {};
+        for (const st of p.strips) per[st.species] = (per[st.species] || 0) + 1;
+        const list = Object.entries(per).map(([sp, n]) => `${n} ${esc(CB.species.byId(speciesList, sp).name)}`).join(', ');
+        const widths = [...new Set(p.strips.map((st) => fmt(st.rip)))];
+        return `<div class="keep start-panel">
+          <p class="big">${r.panels.length > 1 ? `Panel ${esc(p.name)}: ` : ''}<b>${p.strips.length} sticks, each ${esc(fmt(p.length))} long</b></p>
+          <p>${list} · ${widths.length === 1 ? `${esc(widths[0])} wide` : `${esc(widths.join(' and '))} wide (outside sticks get the edge trim)`} · ${esc(fmt(p.milled))} thick before planing</p>
+          <div class="diagram-wrap">${lengthSvg(p, S, fmt)}</div>
+          <p class="muted">${esc(fmt(S.endTrim))} to square the end + ${p.slices} slices × (${esc(fmt(p.sliceLength))} slice + ${esc(fmt(S.kerfCross))} kerf) = <b>${esc(fmt(p.length))}</b></p>
+        </div>`;
+      })
+      .join('');
+    const stock = g ? `<p>Starting from <b>${esc(fmt(g.stockT))} × ${esc(fmt(g.stockW))}</b> stock, aiming for ${esc(fmt(g.width))} × ${esc(fmt(g.length))}.</p>` : '';
+    return `<section class="start">
+        <h2>Start here: how long your sticks need to be</h2>
+        ${stock}
+        ${blocks}
+        <p class="muted">Each slice is the board thickness ${esc(fmt(design.thickness))} plus ${esc(fmt(S.flatten))} for flattening. Slices become the rows of the board, so the finished length is set by how many there are, not by the stick length.</p>
+      </section>`;
+  }
+
   function html(design, r, speciesList, prefs) {
     if (r.tiles) return tileHtml(design, r, speciesList, prefs);
     const fmt = (mm) => CB.units.format(mm, prefs);
@@ -390,6 +437,8 @@
         <div class="total">${money(r.total.cost)}${r.total.unpriced.length ? '<small>+ unpriced species</small>' : ''}</div>
       </header>
 
+      ${lengthsSection(design, r, speciesList, fmt)}
+
       <section class="keep summary">
         ${boardSvg(r, speciesList, code)}
         <div>
@@ -460,5 +509,5 @@
     </article>`;
   }
 
-  CB.sheet = { rowPanelSvg, stickSvg, turnNote, html, boardSvg, panelSvg, rowsSvg, codes, esc, textOn, money };
+  CB.sheet = { lengthSvg, rowPanelSvg, stickSvg, turnNote, html, boardSvg, panelSvg, rowsSvg, codes, esc, textOn, money };
 })(typeof window !== 'undefined' ? window : globalThis);

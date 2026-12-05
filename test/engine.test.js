@@ -409,3 +409,49 @@ test('panels wider than the planer are glued in sections', () => {
   assert.ok(r.lumber.some((l) => l.pieces.some((p) => p.boards > 1)));
   assert.ok(r.warnings.some((w) => /planer/.test(w)));
 });
+
+test('board from stock: 1-1/2" square sticks toward 12 x 15', () => {
+  const d = checker();
+  const g = { width: 12 * IN, length: 15 * IN, stockT: 1.5 * IN, stockW: 1.5 * IN };
+  const opts = engine.stockOptions(d, species.defaults(), g);
+  const asis = opts.find((o) => o.kind === 'asis');
+  // 8 sticks glued as they are; the outside two lose the 1/4" edge trim.
+  assert.equal(asis.n, 8);
+  near(asis.stripWidth, 1.5 * IN, 'inner strip');
+  near(asis.outerWidth, 1.25 * IN, 'outer strip');
+  near(asis.board.width, 11.5 * IN, 'width');
+  // Panel planed 1/16 from 1-1/2.
+  near(asis.rowDepth, (1.5 - 1 / 16) * IN, 'row depth');
+  assert.equal(asis.rows, 10);
+  const r = engine.compute(engine.normalizeDesign(asis.design), species.defaults());
+  // No strip needs more than the stock's width.
+  for (const p of r.panels) for (const s of p.strips) assert.ok(s.rip <= 1.5 * IN + 1e-6);
+  near(r.panels[0].length, (1 + 10 * (1.75 + 0.125)) * IN, 'stick length');
+  // Every option fits the stock.
+  for (const o of opts) {
+    const ro = engine.compute(engine.normalizeDesign(o.design), species.defaults());
+    for (const p of ro.panels) {
+      assert.ok(p.milled <= 1.5 * IN + 1e-6, `${o.kind} thickness`);
+      for (const s of p.strips) assert.ok(s.rip <= 1.5 * IN + 1e-6, `${o.kind} rip`);
+    }
+  }
+  const exact = opts.find((o) => o.kind === 'exact');
+  assert.ok(Math.abs(exact.board.width - g.width) < 0.25 * IN);
+  assert.ok(Math.abs(exact.board.length - g.length) < 0.25 * IN);
+  // The goal is kept on the design.
+  assert.equal(engine.normalizeDesign(asis.design).goal.pick, 'asis');
+});
+
+test('board from stock: tile and plaid patterns give no options', () => {
+  const g = { width: 12 * IN, length: 15 * IN, stockT: 1.5 * IN, stockW: 1.5 * IN };
+  assert.deepEqual(engine.stockOptions(checker({ pattern: 'plaid' }), species.defaults(), g), []);
+  assert.deepEqual(engine.stockOptions(checker({ pattern: 'honeycomb' }), species.defaults(), g), []);
+});
+
+test('shop sheet leads with stick lengths', () => {
+  const { sheet } = require('./load');
+  const r = engine.compute(checker(), species.defaults());
+  const html = sheet.html(checker(), r, species.defaults(), { units: 'in' });
+  assert.match(html, /Start here: how long your sticks need to be/);
+  assert.match(html, /8 sticks, each 19-3\/4&quot; long|8 sticks, each 19-3\/4" long/);
+});
