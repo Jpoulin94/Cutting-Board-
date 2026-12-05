@@ -350,6 +350,20 @@
       `<div class="inp"><select data-grain><option value="matched"${d.grain !== 'random' ? ' selected' : ''}>Matched</option><option value="random"${d.grain === 'random' ? ' selected' : ''}>Random</option></select></div>`,
       'Matched: every stick faces the same way'
     );
+    // Rows that were painted or turned differently are cut from their own
+    // panel. Say which, so a second panel never comes as a surprise.
+    const pt = engine.paintOf(d);
+    if (!tile && !plaid && pt.any && result.panels.length > 1) {
+      const by = {};
+      result.rows.forEach((r, i) => (by[r.name] = by[r.name] || []).push(i + 1));
+      const extra = Object.entries(by).filter(([name]) => /\d$/.test(name));
+      if (extra.length) {
+        html += `<div class="readout note-panels">${extra
+          .map(([name, list]) => `Row${list.length > 1 ? 's' : ''} ${list.join(', ')} ${list.length > 1 ? 'have' : 'has'} painted or turned pieces, so ${list.length > 1 ? 'they are' : 'it is'} cut from a second panel, <b>${esc(name)}</b>.`)
+          .join(' ')} That's why the lists show ${result.panels.length} panels.
+          <button class="small" data-act="clearPaint">Undo painting and turns</button></div>`;
+      }
+    }
     const sticks = tile ? '' : result.panels.map((p) => `${result.panels.length > 1 ? `${esc(p.name)}: ` : ''}${p.strips.length} sticks × <b>${fmt(p.length)}</b> long`).join('<br>');
     html += `<div class="readout">Finished board: <b>${fmt(result.board.width)} × ${fmt(result.board.length)} × ${fmt(result.board.thickness)}</b>${sticks ? `<br><span class="muted">Start with</span> ${sticks}` : ''}</div></section>`;
 
@@ -1012,6 +1026,9 @@
         return openStock();
       case 'fit':
         return openFit();
+      case 'clearPaint':
+        selected = null;
+        return commit((d) => (d.paint = { cells: {}, accents: {}, turns: {} }));
       case 'sheet':
         return openSheet();
       case 'plan':

@@ -1552,3 +1552,7 @@ dialog menu {
     max-width: 100%;
   }
 }
+.note-panels .small {
+  display: block;
+  margin-top: 6px;
+}
