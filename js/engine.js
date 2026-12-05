@@ -193,6 +193,11 @@
     };
     const s = d.settings || {};
     for (const k of Object.keys(DEFAULT_SETTINGS)) out.settings[k] = nonneg(s[k], DEFAULT_SETTINGS[k]);
+    // The size you're after and the wood you're starting from.
+    const gl = d.goal;
+    if (gl && typeof gl === 'object' && ['width', 'length', 'stockT', 'stockW'].every((k) => num(gl[k], 0) > 0)) {
+      out.goal = { width: num(gl.width), length: num(gl.length), stockT: num(gl.stockT), stockW: num(gl.stockW), pick: ['asis', 'square', 'exact'].includes(gl.pick) ? gl.pick : 'asis' };
+    }
     return out;
   }
 
@@ -1030,5 +1035,81 @@
     return out;
   }
 
-  CB.engine = { paintOf, turn, accentLine, isTile, DEFAULT_TILE, clip, IN, PATTERNS, DEFAULT_SETTINGS, DEFAULT_ACCENT, DEFAULT_DETAILS, fitOptions, accentBand, chord, newDesign, normalizeDesign, generate, compute, roughFor, uid, alternate };
+  // Board from stock: the finished width and length you're after, and the
+  // thickness and width of the wood you're starting from. Returns up to
+  // three ways to make it: glue the sticks as they are, rip them to square
+  // pieces that hit the size, or rip and plane to hit it exactly.
+  // Strip widths and row depths can't exceed the stock: the outside strips
+  // need the edge trim too, and the glued panel is planed by panelPlane.
+  function stockOptions(d, speciesList, g) {
+    if (isTile(d.pattern) || d.pattern === 'plaid') return [];
+    if (!g || !['width', 'length', 'stockT', 'stockW'].every((k) => g[k] > 0)) return [];
+    const S = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
+    const step = g.step || IN / 16;
+    const E = S.edgeTrim;
+    const down = (v) => Math.floor(v / step + 1e-6) * step;
+    const near = (v) => Math.round(v / step) * step;
+    const rowMax = down(g.stockT - S.panelPlane);
+    const stripMax = down(g.stockW - E); // uniform strips: the outside ones still need the trim
+    if (rowMax < step || g.stockW < step) return [];
+    const measure = (x) => compute(normalizeDesign(x), speciesList).board;
+
+    // Keep the pattern's repeat (species, turns) when the strip count changes.
+    const cur = d.strips;
+    const n0 = cur.length;
+    const same = (a, b) => a.species === b.species && (a.rot || 0) === (b.rot || 0) && !!a.flip === !!b.flip;
+    let period = n0;
+    for (let p = 1; p * 2 <= n0; p++) if (cur.every((st, i) => same(st, cur[i % p]))) { period = p; break; }
+    const build = (kind, n, inner, outer, rows, rowDepth) => {
+      const x = JSON.parse(JSON.stringify(d));
+      x.strips = Array.from({ length: n }, (_, i) => {
+        const { width, ...rest } = cur[i % period];
+        return { ...rest, width: i === 0 || i === n - 1 ? outer : inner };
+      });
+      x.rows = rows;
+      x.rowDepth = rowDepth;
+      x.goal = { ...g, pick: kind };
+      delete x.goal.step;
+      return { kind, design: x, n, rows, stripWidth: inner, outerWidth: outer, rowDepth, board: measure(x) };
+    };
+
+    const out = [];
+    // A brick shift trims part of a strip off each side.
+    const shift = d.pattern === 'brick' ? d.brickShift : 0;
+    const sticks = g.stockW <= 3 * IN;
+    // 1. As they are: sticks keep their width, the outside ones lose the
+    // edge trim, and the panel is only planed flat.
+    if (sticks && g.stockW > E + step) {
+      const w = g.stockW;
+      const n = Math.max(2, Math.round((g.width + 2 * E) / w + shift));
+      const rows = Math.max(1, Math.round(g.length / rowMax));
+      out.push(build('asis', n, w, w - E, rows, rowMax));
+    }
+    // Wide boards are ripped into pieces about as wide as the panel is thick.
+    const cap = sticks ? stripMax : Math.min(stripMax, rowMax);
+    if (cap >= step) {
+      // 2. Square pieces, ripped as needed, sized to the width you asked for.
+      const smax = Math.min(cap, rowMax);
+      let n = Math.max(2, Math.ceil(g.width / smax + shift - 1e-6));
+      const sq = Math.min(smax, near(g.width / (n - shift)));
+      out.push(build('square', n, sq, sq, Math.max(1, Math.round(g.length / sq)), sq));
+      // 3. Exact: rip to the width, plane the panel to the length.
+      n = Math.max(2, Math.ceil(g.width / cap + shift - 1e-6));
+      const sw = Math.min(cap, near(g.width / (n - shift)));
+      const rows = Math.max(1, Math.ceil(g.length / rowMax - 1e-6));
+      const rd = Math.min(rowMax, near(g.length / rows));
+      out.push(build('exact', n, sw, sw, rows, rd));
+    }
+    // Drop repeats: a later option that ends up the same as an earlier one.
+    const key = (o) => [o.n, o.rows, o.stripWidth, o.outerWidth, o.rowDepth].map((v) => Math.round(v * 1000)).join();
+    const seen = new Set();
+    const list = out.filter((o) => !seen.has(key(o)) && seen.add(key(o)));
+    const off = (o) => Math.abs(o.board.width - g.width) + Math.abs(o.board.length - g.length);
+    let best = list[0];
+    for (const o of list) if (off(o) < off(best) - 1e-6) best = o;
+    if (best) best.best = true;
+    return list;
+  }
+
+  CB.engine = { paintOf, turn, accentLine, isTile, DEFAULT_TILE, clip, IN, PATTERNS, DEFAULT_SETTINGS, DEFAULT_ACCENT, DEFAULT_DETAILS, fitOptions, stockOptions, accentBand, chord, newDesign, normalizeDesign, generate, compute, roughFor, uid, alternate };
 })(typeof window !== 'undefined' ? window : globalThis);

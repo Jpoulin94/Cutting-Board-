@@ -12,7 +12,7 @@ The app is a single web page with nothing to install and no internet connection 
 ### The screen
 - **Left**: the pattern, the board size, the strips left to right, and **Your tools, kerf and allowances**.
 - **Stock designs**: tap **Hide** on any you don't want; **Show hidden designs** brings them back. **File → Save as a stock design…** adds your current board to the top of the list (tap **Delete** to remove it). Your stock designs are included in the backup file.
-- **Fit to a size** (next to Board): type the finished width and length you want, and pick from a few strip counts that keep your pattern.
+- **Board**: type the finished width, length and thickness you want, then the thickness and width of the wood you have (for example 1-1/2" square sticks). The designer works out strips and rows and shows up to three ways to make it: **Use your sticks as they are** (no ripping), **Square pieces** and **Closest to your size**. Tap one to use it. Each shows the finished size and how many sticks to start with and how long. **Fine-tune strips and rows** still lets you set the counts by hand. On Plaid, **Fit to a size** scales the panels.
 - **Edges and handles**: preview a juice groove, a bevel on the top edges, finger grips or hand holes. These only change the picture, not the cut list.
 - **Middle**: the 3D preview. Drag to turn it, scroll or pinch to zoom, and use **3D / Top / Side / End** for preset views.
 - **Right**: the finished size, kerf lost, lumber needed with cost, and the glue-up order.
@@ -45,7 +45,7 @@ All of these are under **Your tools, kerf and allowances**, including separate r
 **Species** opens your library: colour, price per board foot, where you last bought it, the date and notes. Cost appears once prices are filled in.
 
 ### Shop sheet
-**Shop sheet** opens a printable page set: summary, lumber, strip list, glue-up diagrams, crosscuts and finishing, with tick boxes. **Print / Save PDF** prints it, or saves a PDF from the print dialog.
+**Shop sheet** opens a printable page set. It starts with **how long your sticks need to be**, drawn as one stick with the end trim, every slice and every kerf, then the summary, lumber, strip list, glue-up diagrams, crosscuts and finishing, with tick boxes. **Print / Save PDF** prints it, or saves a PDF from the print dialog.
 
 ### Saving
 - **Save** keeps the board in this browser. **File → Open saved board…** lists them.
