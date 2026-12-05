@@ -1556,3 +1556,22 @@ dialog menu {
   display: block;
   margin-top: 6px;
 }
+.need {
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  background: var(--accent-soft);
+}
+.need p {
+  margin: 0;
+}
+.need-size {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 2px 0 4px !important;
+}
+.need small {
+  color: var(--muted);
+  display: block;
+}

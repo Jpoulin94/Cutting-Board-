@@ -340,8 +340,8 @@
         const list = Object.entries(per).map(([sp, n]) => `${n} ${esc(CB.species.byId(speciesList, sp).name)}`).join(', ');
         const widths = [...new Set(p.strips.map((st) => fmt(st.rip)))];
         return `<div class="keep start-panel">
-          <p class="big">${r.panels.length > 1 ? `Panel ${esc(p.name)}: ` : ''}<b>${p.strips.length} sticks, each ${esc(fmt(p.length))} long</b></p>
-          <p>${list} · ${widths.length === 1 ? `${esc(widths[0])} wide` : `${esc(widths.join(' and '))} wide (outside sticks get the edge trim)`} · ${esc(fmt(p.milled))} thick before planing</p>
+          <p class="big">${r.panels.length > 1 ? `Panel ${esc(p.name)}: ` : ''}You need <b>${p.strips.length} pieces, each ${esc(fmt(p.milled))} × ${esc(widths.join(' / '))} × ${esc(fmt(p.length))}</b></p>
+          <p>${list}${widths.length > 1 ? ' · the outside pieces are wider for the edge trim' : ''}${S.panelPlane > 0 ? ` · plane the glued panel to ${esc(fmt(p.thickness))}` : ''}</p>
           <div class="diagram-wrap">${lengthSvg(p, S, fmt)}</div>
           <p class="muted">${esc(fmt(S.endTrim))} to square the end + ${p.slices} slices × (${esc(fmt(p.sliceLength))} slice + ${esc(fmt(S.kerfCross))} kerf) = <b>${esc(fmt(p.length))}</b></p>
         </div>`;
@@ -349,7 +349,7 @@
       .join('');
     const stock = g ? `<p>Starting from <b>${esc(fmt(g.stockT))} × ${esc(fmt(g.stockW))}</b> stock, aiming for ${esc(fmt(g.width))} × ${esc(fmt(g.length))}.</p>` : '';
     return `<section class="start">
-        <h2>Start here: how long your sticks need to be</h2>
+        <h2>Start here: the pieces you need</h2>
         ${stock}
         ${blocks}
         <p class="muted">Each slice is the board thickness ${esc(fmt(design.thickness))} plus ${esc(fmt(S.flatten))} for flattening. Slices become the rows of the board, so the finished length is set by how many there are, not by the stick length.</p>

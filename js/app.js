@@ -263,6 +263,21 @@
   const sameLayout = (a, b) =>
     a.rows === b.rows && Math.abs(a.rowDepth - b.rowDepth) < 1e-6 && a.strips.length === b.strips.length && a.strips.every((s, i) => Math.abs(s.width - b.strips[i].width) < 1e-6);
 
+  // The headline: how many sticks, and how big, before the first crosscut.
+  function needHtml() {
+    return `<div class="need">${result.panels
+      .map((p) => {
+        const per = {};
+        for (const st of p.strips) per[st.species] = (per[st.species] || 0) + 1;
+        const list = Object.entries(per).map(([sp, n]) => `${n} ${esc(CB.species.byId(speciesList, sp).name)}`).join(', ');
+        const ws = [...new Set(p.strips.map((st) => fmt(st.rip)))];
+        return `<p class="need-head">${result.panels.length > 1 ? `Panel ${esc(p.name)}: ` : ''}You need <b>${p.strips.length} pieces</b>, each</p>
+          <p class="need-size">${fmt(p.milled)} × ${ws.join(' / ')} × ${fmt(p.length)}</p>
+          <small>${list}. ${p.slices} slices of ${fmt(p.sliceLength)}, ${fmt(result.settings.kerfCross)} kerf each, ${fmt(result.settings.endTrim)} to square the end.</small>`;
+      })
+      .join('')}</div>`;
+  }
+
   function goalHtml(d, uniform, widths) {
     const g = goalOf(d);
     const opts = goalOptions(d);
@@ -273,7 +288,7 @@
         const using = sameLayout(d, o.design);
         const how =
           o.kind === 'asis'
-            ? `No ripping. ${o.n} strips × ${o.rows} rows. Outside strips lose ${fmt(d.settings.edgeTrim)} to edge trim.`
+            ? `No ripping or planing: glue, crosscut, glue. ${o.n} strips × ${o.rows} rows.`
             : o.kind === 'square'
             ? `Rip to ${fmt(o.stripWidth)}. ${o.n} × ${o.rows} squares.`
             : `Rip to ${fmt(o.stripWidth)}, plane to ${fmt(o.rowDepth)}. ${o.n} strips × ${o.rows} rows.`;
@@ -292,6 +307,7 @@
       <h3 class="sub">The wood you have</h3>
       ${field('Stock thickness', lenInput('goal:stockT', g.stockT), 'As it is now')}
       ${field('Stock width', lenInput('goal:stockW', g.stockW), 'Same as thickness for square sticks')}
+      ${needHtml()}
       <h3 class="sub">Ways to make it <span class="muted">${fmt(d.settings.kerfCross)} kerf included</span></h3>
       <div class="goal-list">${cards || '<p class="warn">Enter a size and your stock.</p>'}</div>
       <details class="fine" data-fine${fineOpen ? ' open' : ''}><summary>Fine-tune strips and rows</summary>

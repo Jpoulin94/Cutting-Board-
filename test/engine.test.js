@@ -415,18 +415,18 @@ test('board from stock: 1-1/2" square sticks toward 12 x 15', () => {
   const g = { width: 12 * IN, length: 15 * IN, stockT: 1.5 * IN, stockW: 1.5 * IN };
   const opts = engine.stockOptions(d, species.defaults(), g);
   const asis = opts.find((o) => o.kind === 'asis');
-  // 8 sticks glued as they are; the outside two lose the 1/4" edge trim.
+  // 8 sticks glued as they are, no planing or edge trim.
   assert.equal(asis.n, 8);
   near(asis.stripWidth, 1.5 * IN, 'inner strip');
-  near(asis.outerWidth, 1.25 * IN, 'outer strip');
-  near(asis.board.width, 11.5 * IN, 'width');
-  // Panel planed 1/16 from 1-1/2.
-  near(asis.rowDepth, (1.5 - 1 / 16) * IN, 'row depth');
+  near(asis.outerWidth, 1.5 * IN, 'outer strip');
+  near(asis.board.width, 12 * IN, 'width');
+  near(asis.rowDepth, 1.5 * IN, 'row depth');
   assert.equal(asis.rows, 10);
   const r = engine.compute(engine.normalizeDesign(asis.design), species.defaults());
   // No strip needs more than the stock's width.
   for (const p of r.panels) for (const s of p.strips) assert.ok(s.rip <= 1.5 * IN + 1e-6);
   near(r.panels[0].length, (1 + 10 * (1.75 + 0.125)) * IN, 'stick length');
+  near(r.panels[0].milled, 1.5 * IN, 'stick thickness');
   // Every option fits the stock.
   for (const o of opts) {
     const ro = engine.compute(engine.normalizeDesign(o.design), species.defaults());
@@ -452,6 +452,17 @@ test('shop sheet leads with stick lengths', () => {
   const { sheet } = require('./load');
   const r = engine.compute(checker(), species.defaults());
   const html = sheet.html(checker(), r, species.defaults(), { units: 'in' });
-  assert.match(html, /Start here: how long your sticks need to be/);
-  assert.match(html, /8 sticks, each 19-3\/4&quot; long|8 sticks, each 19-3\/4" long/);
+  assert.match(html, /Start here: the pieces you need/);
+  assert.match(html, /8 pieces, each 1-9\/16&quot; × 1-3\/4&quot; \/ 1-1\/2&quot; × 19-3\/4&quot;/);
+});
+
+test('board from stock: 8 sticks 1-1/2 x 1-1/2 x 21-5/8 for 12 x 16', () => {
+  const opts = engine.stockOptions(checker(), species.defaults(), { width: 12 * IN, length: 16 * IN, stockT: 1.5 * IN, stockW: 1.5 * IN });
+  const asis = opts.find((o) => o.kind === 'asis');
+  const r = engine.compute(engine.normalizeDesign(asis.design), species.defaults());
+  assert.equal(r.panels.length, 1);
+  assert.equal(r.panels[0].strips.length, 8);
+  near(r.panels[0].length, 21.625 * IN, 'stick length');
+  near(r.board.width, 12 * IN, 'width');
+  near(r.board.length, 16.5 * IN, 'length');
 });

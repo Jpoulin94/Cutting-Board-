@@ -134,45 +134,64 @@
     const many = r.panels.length > 1;
     const pn = (p) => (many ? `panel ${esc(p.name)}` : 'the panel');
 
-    // 1. Mill the lumber.
-    const millRows = r.lumber
-      .flatMap((l) =>
-        l.pieces.map(
-          (p) => `<tr><td>${sw(l.species)}${esc(l.name)}</td><td>${fmt(p.thickness)}</td><td>${fmt(p.width)}</td><td>${fmt(p.length)}</td>
-          <td class="muted">${p.rough.laminate ? `${p.rough.layers} × 8/4 glued up` : `${p.rough.quarters}/4`}${/accent/.test(p.panel) ? ', for accents' : ''}</td>${many ? `<td>${esc(p.panel)}</td>` : ''}</tr>`
+    // Sticks used as they are: just cut them to length.
+    if (design.goal && design.goal.pick === 'asis') {
+      const rows = r.panels
+        .flatMap((p) => {
+          const per = {};
+          for (const st of p.strips) per[st.species] = (per[st.species] || 0) + 1;
+          return Object.entries(per).map(([id, n]) => `<tr><td>${sw(id)}${esc(sp(id).name)}</td><td>${n}</td><td>${fmt(p.milled)} × ${fmt(p.strips[0].rip)}</td><td>${fmt(p.length)}</td>${many ? `<td>${esc(p.name)}</td>` : ''}</tr>`);
+        })
+        .join('');
+      const total = r.panels.reduce((n, p) => n + p.strips.length, 0);
+      add(
+        'cut',
+        `Cut ${total} pieces to length`,
+        `Your sticks are already the size of each square, so there's no milling or ripping. Cut each one to length.`,
+        `<table class="t"><thead><tr><th>Wood</th><th>Pieces</th><th>Size</th><th>Length</th>${many ? '<th>Panel</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
+        <p class="note">Each length is ${fmt(S.endTrim)} to square the end, plus one slice and one ${fmt(S.kerfCross)} kerf per row.</p>`
+      );
+    } else {
+      // 1. Mill the lumber.
+      const millRows = r.lumber
+        .flatMap((l) =>
+          l.pieces.map(
+            (p) => `<tr><td>${sw(l.species)}${esc(l.name)}</td><td>${fmt(p.thickness)}</td><td>${fmt(p.width)}</td><td>${fmt(p.length)}</td>
+            <td class="muted">${p.rough.laminate ? `${p.rough.layers} × 8/4 glued up` : `${p.rough.quarters}/4`}${/accent/.test(p.panel) ? ', for accents' : ''}</td>${many ? `<td>${esc(p.panel)}</td>` : ''}</tr>`
+          )
         )
-      )
-      .join('');
-    add(
-      'mill',
-      'Mill your lumber',
-      'Flatten, joint and plane each board to these sizes.',
-      `<table class="t"><thead><tr><th>Wood</th><th>Thickness</th><th>Width</th><th>Length</th><th>Rough stock</th>${many ? '<th>For</th>' : ''}</tr></thead><tbody>${millRows}</tbody></table>
-      <p class="note">Each row is one board, and lengths are in ${prefs && prefs.units === 'mm' ? 'millimetres' : 'inches'}. ${many ? 'There is one row per strip panel, so the same wood can be listed more than once.' : ''}</p>
-      ${(() => {
-        const wide = r.lumber.flatMap((l) => l.pieces.filter((p) => p.boards > 1).map((p) => `${esc(l.name)} ${fmt(p.width)} → ${p.boards} boards about ${fmt(p.width / p.boards)} wide`));
-        return wide.length ? `<p class="note"><b>Wider than your ${fmt(S.jointerWidth)} jointer:</b> ${wide.join('; ')}. Use narrower boards, or rip a wide one before jointing. The total width is what matters.</p>` : '';
-      })()}
-      <p class="note">Widths include one ${fmt(S.kerfRip)} kerf per strip. The lumber list adds ${S.waste}% for defects, so buy ${r.total.bfBuy.toFixed(2)} bf in all.</p>`
-    );
+        .join('');
+      add(
+        'mill',
+        'Mill your lumber',
+        'Flatten, joint and plane each board to these sizes.',
+        `<table class="t"><thead><tr><th>Wood</th><th>Thickness</th><th>Width</th><th>Length</th><th>Rough stock</th>${many ? '<th>For</th>' : ''}</tr></thead><tbody>${millRows}</tbody></table>
+        <p class="note">Each row is one board, and lengths are in ${prefs && prefs.units === 'mm' ? 'millimetres' : 'inches'}. ${many ? 'There is one row per strip panel, so the same wood can be listed more than once.' : ''}</p>
+        ${(() => {
+          const wide = r.lumber.flatMap((l) => l.pieces.filter((p) => p.boards > 1).map((p) => `${esc(l.name)} ${fmt(p.width)} → ${p.boards} boards about ${fmt(p.width / p.boards)} wide`));
+          return wide.length ? `<p class="note"><b>Wider than your ${fmt(S.jointerWidth)} jointer:</b> ${wide.join('; ')}. Use narrower boards, or rip a wide one before jointing. The total width is what matters.</p>` : '';
+        })()}
+        <p class="note">Widths include one ${fmt(S.kerfRip)} kerf per strip. The lumber list adds ${S.waste}% for defects, so buy ${r.total.bfBuy.toFixed(2)} bf in all.</p>`
+      );
 
-    // 2. Rip the strips.
-    const ripRows = r.lumber
-      .flatMap((l) =>
-        l.rips
-          .filter((x) => !x.accent)
-          .map((x) => `<tr><td>${sw(l.species)}${esc(l.name)}</td><td>${x.count}</td><td>${fmt(x.width)}</td><td>${fmt(x.length)}</td><td>${fmt(x.thickness)}</td>${many ? `<td>${esc(x.panel)}</td>` : ''}</tr>`)
-      )
-      .join('');
-    const stripCount = r.panels.reduce((n, p) => n + p.strips.length, 0);
-    add(
-      'rip',
-      `Rip ${stripCount} strips`,
-      `Number each strip as you rip it. Each rip uses ${fmt(S.kerfRip)} of width.`,
-      `<table class="t"><thead><tr><th>Wood</th><th>Count</th><th>Width</th><th>Length</th><th>Thickness</th>${many ? '<th>Panel</th>' : ''}</tr></thead><tbody>${ripRows}</tbody></table>
-      ${r.grain === 'matched' ? '<p class="note">Mark the same face on every strip so the grain all faces the same way.</p>' : ''}
-      ${r.panels.some((p) => p.strips.length > 1) ? `<p class="note">The two outside strips of each panel are ${fmt(S.edgeTrim)} wider, so trimming the board's edges still leaves full-size squares.</p>` : ''}`
-    );
+      // 2. Rip the strips.
+      const ripRows = r.lumber
+        .flatMap((l) =>
+          l.rips
+            .filter((x) => !x.accent)
+            .map((x) => `<tr><td>${sw(l.species)}${esc(l.name)}</td><td>${x.count}</td><td>${fmt(x.width)}</td><td>${fmt(x.length)}</td><td>${fmt(x.thickness)}</td>${many ? `<td>${esc(x.panel)}</td>` : ''}</tr>`)
+        )
+        .join('');
+      const stripCount = r.panels.reduce((n, p) => n + p.strips.length, 0);
+      add(
+        'rip',
+        `Rip ${stripCount} strips`,
+        `Number each strip as you rip it. Each rip uses ${fmt(S.kerfRip)} of width.`,
+        `<table class="t"><thead><tr><th>Wood</th><th>Count</th><th>Width</th><th>Length</th><th>Thickness</th>${many ? '<th>Panel</th>' : ''}</tr></thead><tbody>${ripRows}</tbody></table>
+        ${r.grain === 'matched' ? '<p class="note">Mark the same face on every strip so the grain all faces the same way.</p>' : ''}
+        ${r.panels.some((p) => p.strips.length > 1) ? `<p class="note">The two outside strips of each panel are ${fmt(S.edgeTrim)} wider, so trimming the board's edges still leaves full-size squares.</p>` : ''}`
+      );
+    }
 
     // 3–4. Angled accents.
     if (r.accent) {

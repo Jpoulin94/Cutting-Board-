@@ -361,7 +361,9 @@
   function compute(design, speciesList) {
     if (isTile(design.pattern)) return computeTiles(design, speciesList);
     const d = design;
-    const S = d.settings;
+    // Sticks used as they are: no planing and no edge trim, just glue and crosscut.
+    const asIs = !!(d.goal && d.goal.pick === 'asis');
+    const S = asIs ? { ...d.settings, panelPlane: 0, edgeTrim: 0 } : d.settings;
     const g = generate(d);
     const warnings = [...g.notes];
 
@@ -1050,8 +1052,9 @@
     const down = (v) => Math.floor(v / step + 1e-6) * step;
     const near = (v) => Math.round(v / step) * step;
     const rowMax = down(g.stockT - S.panelPlane);
+    if (g.stockT < step) return [];
     const stripMax = down(g.stockW - E); // uniform strips: the outside ones still need the trim
-    if (rowMax < step || g.stockW < step) return [];
+    if (g.stockW < step) return [];
     const measure = (x) => compute(normalizeDesign(x), speciesList).board;
 
     // Keep the pattern's repeat (species, turns) when the strip count changes.
@@ -1077,17 +1080,17 @@
     // A brick shift trims part of a strip off each side.
     const shift = d.pattern === 'brick' ? d.brickShift : 0;
     const sticks = g.stockW <= 3 * IN;
-    // 1. As they are: sticks keep their width, the outside ones lose the
-    // edge trim, and the panel is only planed flat.
-    if (sticks && g.stockW > E + step) {
+    // 1. As they are: the sticks are already the size of each square, so
+    // they are glued, crosscut and glued again, with no planing or trim.
+    if (sticks) {
       const w = g.stockW;
-      const n = Math.max(2, Math.round((g.width + 2 * E) / w + shift));
-      const rows = Math.max(1, Math.round(g.length / rowMax));
-      out.push(build('asis', n, w, w - E, rows, rowMax));
+      const n = Math.max(2, Math.round(g.width / w + shift));
+      const rows = Math.max(1, Math.round(g.length / g.stockT));
+      out.push(build('asis', n, w, w, rows, g.stockT));
     }
     // Wide boards are ripped into pieces about as wide as the panel is thick.
     const cap = sticks ? stripMax : Math.min(stripMax, rowMax);
-    if (cap >= step) {
+    if (cap >= step && rowMax >= step) {
       // 2. Square pieces, ripped as needed, sized to the width you asked for.
       const smax = Math.min(cap, rowMax);
       let n = Math.max(2, Math.ceil(g.width / smax + shift - 1e-6));
